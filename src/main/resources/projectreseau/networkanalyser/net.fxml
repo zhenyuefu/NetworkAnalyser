@@ -1,93 +1,66 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!--
-  Copyright (c) 2015, 2019, Gluon and/or its affiliates.
-  All rights reserved. Use is subject to license terms.
-
-  This file is available and licensed under the following license:
-
-  Redistribution and use in source and binary forms, with or without
-  modification, are permitted provided that the following conditions
-  are met:
-
-  - Redistributions of source code must retain the above copyright
-    notice, this list of conditions and the following disclaimer.
-  - Redistributions in binary form must reproduce the above copyright
-    notice, this list of conditions and the following disclaimer in
-    the documentation and/or other materials provided with the distribution.
-  - Neither the name of Oracle Corporation nor the names of its
-    contributors may be used to endorse or promote products derived
-    from this software without specific prior written permission.
-
-  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-  "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-  LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-  A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-  OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-  SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-  LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-  DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-  THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-  (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
--->
-
 <?import javafx.scene.control.*?>
 <?import javafx.scene.input.KeyCodeCombination?>
-<?import javafx.scene.layout.AnchorPane?>
-<?import javafx.scene.layout.VBox?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" prefHeight="400.0" prefWidth="640.0" xmlns="http://javafx.com/javafx/8"
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml/1" prefHeight="600.0" prefWidth="900.0" xmlns="http://javafx.com/javafx/8"
       fx:controller="projectreseau.networkanalyser.MainController">
-    <children>
-        <MenuBar fx:id="menuBar" VBox.vgrow="NEVER">
+    <top>
+        <MenuBar fx:id="menuBar">
             <menus>
                 <Menu mnemonicParsing="false" text="File">
                     <items>
                         <MenuItem fx:id="menuOpen" mnemonicParsing="false" onAction="#menuOpenOnClick" text="Open…">
                             <accelerator>
-                                <KeyCodeCombination alt="UP" code="O" control="UP" meta="UP" shift="UP"
-                                                    shortcut="DOWN"/>
+                                <KeyCodeCombination alt="UP" code="O" control="UP" meta="UP" shift="UP" shortcut="DOWN"/>
                             </accelerator>
                         </MenuItem>
-                        <SeparatorMenuItem mnemonicParsing="false"/>
-                        <MenuItem mnemonicParsing="false" text="Close"/>
-                        <MenuItem fx:id="menuSave" mnemonicParsing="false" text="Save"/>
-                        <MenuItem fx:id="menuSaveAs" mnemonicParsing="false" text="Save As…"/>
-                        <SeparatorMenuItem mnemonicParsing="false"/>
-                        <MenuItem fx:id="menuExport" mnemonicParsing="false" onAction="#menuExportOnClick"
-                                  text="Export"/>
+                        <MenuItem fx:id="menuExport" mnemonicParsing="false" onAction="#menuExportOnClick" text="Export"/>
                         <SeparatorMenuItem mnemonicParsing="false"/>
                         <MenuItem mnemonicParsing="false" onAction="#menuExitOnClick" text="Quit">
-                            <accelerator>
-                                <KeyCodeCombination alt="UP" code="Q" control="UP" meta="UP" shift="UP"
-                                                    shortcut="DOWN"/>
+                             <accelerator>
+                                <KeyCodeCombination alt="UP" code="Q" control="UP" meta="UP" shift="UP" shortcut="DOWN"/>
                             </accelerator>
                         </MenuItem>
                     </items>
                 </Menu>
-                <Menu mnemonicParsing="false" text="Help">
+                 <Menu mnemonicParsing="false" text="Help">
                     <items>
-                        <MenuItem mnemonicParsing="false" text="About MyHelloApp"/>
+                        <MenuItem mnemonicParsing="false" text="About"/>
                     </items>
                 </Menu>
             </menus>
         </MenuBar>
-        <AnchorPane maxHeight="-1.0" maxWidth="-1.0" minHeight="600.0" minWidth="900.0" prefHeight="600.0"
-                    prefWidth="900.0" VBox.vgrow="ALWAYS">
-            <children>
-                <TableView fx:id="tableViewFrame" layoutX="49.0" layoutY="27.0" prefHeight="227.0" prefWidth="803.0">
+    </top>
+    <center>
+        <SplitPane dividerPositions="0.5" orientation="VERTICAL">
+            <items>
+                <TableView fx:id="tableViewFrame">
                     <columns>
-                        <TableColumn fx:id="numCol" prefWidth="75.0" text="No."/>
-                        <TableColumn fx:id="timeCol" text="Time"/>
+                        <TableColumn fx:id="numCol" prefWidth="50.0" text="No."/>
+                        <TableColumn fx:id="timeCol" prefWidth="100.0" text="Time"/>
                         <TableColumn fx:id="srcCol" prefWidth="150.0" text="Source"/>
                         <TableColumn fx:id="destCol" prefWidth="150.0" text="Destination"/>
-                        <TableColumn fx:id="protocolCol" text="Protocol"/>
-                        <TableColumn fx:id="lengthCol" text="Length"/>
-                        <TableColumn fx:id="infoCol" prefWidth="299.0" text="Info"/>
+                        <TableColumn fx:id="protocolCol" prefWidth="80.0" text="Protocol"/>
+                        <TableColumn fx:id="lengthCol" prefWidth="60.0" text="Length"/>
+                        <TableColumn fx:id="infoCol" prefWidth="300.0" text="Info"/>
                     </columns>
                 </TableView>
-                <TreeView fx:id="treeView" layoutX="49.0" layoutY="266.0" prefHeight="227.0" prefWidth="803.0"/>
+                <SplitPane dividerPositions="0.5" orientation="HORIZONTAL">
+                    <items>
+                        <TreeView fx:id="treeView" />
+                        <TextArea fx:id="hexView" editable="false" style="-fx-font-family: monospace;" />
+                    </items>
+                </SplitPane>
+            </items>
+        </SplitPane>
+    </center>
+    <bottom>
+        <HBox fx:id="statusBar" style="-fx-padding: 5;">
+            <children>
+                <Label fx:id="statusLabel" text="Ready"/>
             </children>
-        </AnchorPane>
-    </children>
-</VBox>
+        </HBox>
+    </bottom>
+</BorderPane>

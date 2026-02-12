@@ -1,27 +1,42 @@
 package projectreseau.networkanalyser;
 
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.layout.HBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
-import projectreseau.networkanalyser.packet.*;
-import projectreseau.networkanalyser.util.FileUtility;
+import projectreseau.networkanalyser.model.Packet;
+import projectreseau.networkanalyser.service.HexDumpParser;
+import projectreseau.networkanalyser.ui.PacketTreeBuilder;
+import projectreseau.networkanalyser.ui.PacketViewModel;
 
-import java.io.*;
-import java.util.ArrayList;
+import java.io.File;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class MainController {
-    private final List<Packet> listPackets = new ArrayList<>();
+
+    @FXML private MenuBar menuBar;
+    @FXML private TableView<PacketViewModel> tableViewFrame;
+    @FXML private TableColumn<PacketViewModel, Integer> numCol;
+    @FXML private TableColumn<PacketViewModel, String> timeCol;
+    @FXML private TableColumn<PacketViewModel, String> srcCol;
+    @FXML private TableColumn<PacketViewModel, String> destCol;
+    @FXML private TableColumn<PacketViewModel, String> protocolCol;
+    @FXML private TableColumn<PacketViewModel, Integer> lengthCol;
+    @FXML private TableColumn<PacketViewModel, String> infoCol;
+
+    @FXML private TreeView<String> treeView;
+    @FXML private TextArea hexView;
+    @FXML private Label statusLabel;
+    @FXML private HBox statusBar;
+
     private Stage stage;
-    @FXML
-    private MenuBar menuBar;
-    @FXML
-    private TableView<Frame> tableViewFrame;
-    @FXML
-    private TableColumn<Frame, String> numCol, timeCol, srcCol, destCol, protocolCol, lengthCol, infoCol;
-    @FXML
-    private TreeView<String> treeView;
+    private final ObservableList<PacketViewModel> packetList = FXCollections.observableArrayList();
 
     public void setStage(Stage stage) {
         this.stage = stage;
@@ -32,103 +47,168 @@ public class MainController {
     }
 
     @FXML
+    public void initialize() {
+        numCol.setCellValueFactory(new PropertyValueFactory<>("id"));
+        timeCol.setCellValueFactory(new PropertyValueFactory<>("time"));
+        srcCol.setCellValueFactory(new PropertyValueFactory<>("src"));
+        destCol.setCellValueFactory(new PropertyValueFactory<>("dest"));
+        protocolCol.setCellValueFactory(new PropertyValueFactory<>("protocol"));
+        lengthCol.setCellValueFactory(new PropertyValueFactory<>("length"));
+        infoCol.setCellValueFactory(new PropertyValueFactory<>("info"));
+
+        tableViewFrame.setItems(packetList);
+
+        tableViewFrame.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+            if (newVal != null) {
+                showPacketDetails(newVal.getPacket());
+            } else {
+                treeView.setRoot(null);
+                hexView.setText("");
+            }
+        });
+    }
+
+    @FXML
     protected void menuOpenOnClick() {
         FileChooser fileChooser = new FileChooser();
         fileChooser.setTitle("Open Network Frame File");
-        fileChooser.getExtensionFilters().addAll(new FileChooser.ExtensionFilter("txt", "*.txt"),
+        fileChooser.getExtensionFilters().addAll(
+                new FileChooser.ExtensionFilter("Text Files", "*.txt"),
                 new FileChooser.ExtensionFilter("All Files", "*.*"));
         File packetFile = fileChooser.showOpenDialog(stage);
+
         if (packetFile != null) {
-            PacketAnalyser pa = new PacketAnalyser();
-            listPackets.clear();
-            listPackets.addAll(pa.parse(FileUtility.readFile(packetFile)));
-            FrameAnalyser fa = new FrameAnalyser(listPackets, tableViewFrame, numCol, timeCol, srcCol, destCol, protocolCol, lengthCol, infoCol);
-            tableViewFrame.getSelectionModel().selectedItemProperty().addListener((observableValue, frame, newFrame) -> {
-                try {
-                    new ContentFrame(treeView, Integer.parseInt(newFrame.getId()), listPackets.get(Integer.parseInt(newFrame.getId()) - 1));
-                } catch (NullPointerException ignored) {
-                }
-            });
+            loadPackets(packetFile);
         }
     }
 
-    @FXML
-    protected void menuExportOnClick() throws IOException {
-        FileChooser fileChooser = new FileChooser();
-        fileChooser.setTitle("Export...");
-        fileChooser.getExtensionFilters().addAll(new FileChooser.ExtensionFilter("txt", "*.txt"),
-                new FileChooser.ExtensionFilter("All Files", "*.*"));
-        File exportFile = fileChooser.showSaveDialog(stage);
+    private void loadPackets(File file) {
+        if (statusLabel != null) statusLabel.setText("Loading " + file.getName() + "...");
 
-        TreeItem<String> root = new TreeItem<>();
-        ContentFrame cf;
-        int i = 1;
-        for (Packet packet : listPackets) {
-            cf = new ContentFrame(i, packet);
-            root.getChildren().add(cf.getTreeItemRoot());
-            i++;
-        }
-        String treeString = treeToString(root);
-
-        FileOutputStream fos = null;
-        PrintWriter pw = null;
-        try {
-            if (!exportFile.exists() || exportFile.delete())
-                if (exportFile.createNewFile()) {
-                    fos = new FileOutputStream(exportFile);
-                    pw = new PrintWriter(fos);
-                    pw.println(treeString);
-                    pw.flush();
-                }
-        } catch (IOException e) {
-            e.printStackTrace();
-        } finally {
-            if (fos != null) {
-                fos.close();
+        Task<List<Packet>> task = new Task<>() {
+            @Override
+            protected List<Packet> call() throws Exception {
+                HexDumpParser parser = new HexDumpParser();
+                return parser.parse(file);
             }
-            if (pw != null) {
-                pw.close();
-            }
-        }
+        };
+
+        task.setOnSucceeded(e -> {
+            List<Packet> packets = task.getValue();
+            packetList.clear();
+            packetList.addAll(packets.stream().map(PacketViewModel::new).collect(Collectors.toList()));
+            if (statusLabel != null) statusLabel.setText("Loaded " + packets.size() + " packets from " + file.getName());
+        });
+
+        task.setOnFailed(e -> {
+            if (statusLabel != null) statusLabel.setText("Failed to load file.");
+            Throwable ex = task.getException();
+            ex.printStackTrace();
+            Alert alert = new Alert(Alert.AlertType.ERROR, "Error loading file: " + ex.getMessage());
+            alert.showAndWait();
+        });
+
+        new Thread(task).start();
     }
 
-    @FXML
-    protected void menuExitOnClick() {
-        stage.close();
+    private void showPacketDetails(Packet packet) {
+        // Tree View
+        treeView.setRoot(PacketTreeBuilder.build(packet));
+        treeView.setShowRoot(false);
+
+        // Hex View
+        hexView.setText(formatHexDump(packet.getData()));
     }
 
-    private String openFile(File file) {
+    private String formatHexDump(byte[] data) {
         StringBuilder sb = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                sb.append(line);
-                sb.append("\n");
+        for (int i = 0; i < data.length; i += 16) {
+            sb.append(String.format("%08x  ", i));
+
+            for (int j = 0; j < 16; j++) {
+                if (i + j < data.length) {
+                    sb.append(String.format("%02x ", data[i + j]));
+                } else {
+                    sb.append("   ");
+                }
+                if (j == 7) sb.append(" ");
             }
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-        return sb.toString();
-    }
 
-    private String treeToString(TreeItem<String> root) {
-        StringBuilder sb = new StringBuilder();
+            sb.append("  ");
 
-        for (var item1 : root.getChildren()) {
-            for (var item2 : item1.getChildren()) {
-                sb.append(item2.getValue()).append("\n");
-                for (var item3 : item2.getChildren()) {
-                    sb.append("\t").append(item3.getValue()).append("\n");
-                    for (var item4 : item3.getChildren()) {
-                        sb.append("\t\t").append(item4.getValue()).append("\n");
-                        for (var item5 : item4.getChildren()) {
-                            sb.append("\t\t\t").append(item5.getValue()).append("\n");
-                        }
+            for (int j = 0; j < 16; j++) {
+                if (i + j < data.length) {
+                    char c = (char) (data[i + j] & 0xFF);
+                    if (c >= 32 && c <= 126) {
+                        sb.append(c);
+                    } else {
+                        sb.append(".");
                     }
                 }
             }
             sb.append("\n");
         }
         return sb.toString();
+    }
+
+    @FXML
+    protected void menuExportOnClick() {
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle("Export to Text");
+        fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Text Files", "*.txt"));
+        File file = fileChooser.showSaveDialog(stage);
+
+        if (file != null) {
+            exportPackets(file);
+        }
+    }
+
+    private void exportPackets(File file) {
+        if (statusLabel != null) statusLabel.setText("Exporting...");
+
+        Task<Void> task = new Task<>() {
+            @Override
+            protected Void call() throws Exception {
+                try (java.io.PrintWriter writer = new java.io.PrintWriter(file)) {
+                    for (PacketViewModel pvm : packetList) {
+                        Packet packet = pvm.getPacket();
+                        TreeItem<String> root = PacketTreeBuilder.build(packet);
+                        dumpTree(writer, root, "");
+                        writer.println();
+                        writer.println("--------------------------------------------------");
+                        writer.println();
+                    }
+                }
+                return null;
+            }
+        };
+
+        task.setOnSucceeded(e -> {
+            if (statusLabel != null) statusLabel.setText("Export completed.");
+            Alert alert = new Alert(Alert.AlertType.INFORMATION, "Export completed successfully.");
+            alert.showAndWait();
+        });
+
+        task.setOnFailed(e -> {
+            if (statusLabel != null) statusLabel.setText("Export failed.");
+            Throwable ex = task.getException();
+            ex.printStackTrace();
+            Alert alert = new Alert(Alert.AlertType.ERROR, "Export failed: " + ex.getMessage());
+            alert.showAndWait();
+        });
+
+        new Thread(task).start();
+    }
+
+    private void dumpTree(java.io.PrintWriter writer, TreeItem<String> item, String indent) {
+        writer.println(indent + item.getValue());
+        for (TreeItem<String> child : item.getChildren()) {
+            dumpTree(writer, child, indent + "    ");
+        }
+    }
+
+    @FXML
+    protected void menuExitOnClick() {
+        if (stage != null) stage.close();
     }
 }
